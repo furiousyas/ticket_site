@@ -2,21 +2,73 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Ticket à gratter</title>
   <style>
+    :root {
+      --bleu: #1D5784;
+      --fond: #e9e6e1;
+      --texte: #1a1a1a;
+      --police: 'Century Gothic', 'Montserrat', Verdana, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px;
-      font-family: 'Century Gothic', 'Montserrat', Verdana, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--fond);
+      color: var(--texte);
+      font-family: var(--police);
+    }
+    header {
+      background: var(--bleu);
+      color: #fff;
+      padding: 14px 26px;
+      font-size: 18px;
+      font-weight: bold;
+      text-align: right;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    header img {
+      height: 44px;
+      width: auto;
+      display: block;
+      filter: brightness(0) invert(1);
+    }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      text-align: center;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      text-transform: uppercase;
+      color: var(--bleu);
+    }
+    .sous-titre {
+      margin: 0 0 28px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #9e9e9e;
     }
     .ticket {
       position: relative;
       width: 390px;
-      height: 150px;
-      margin: 0 auto;
+      max-width: 100%;
+      aspect-ratio: 390 / 150;
       border-radius: 24px;
       overflow: hidden;
       user-select: none;
+      -webkit-user-select: none;
       touch-action: none;
     }
     .gain {
@@ -25,11 +77,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      box-sizing: border-box;
       padding: 0 26px;
       text-align: center;
       text-transform: uppercase;
-      font-family: 'Century Gothic', 'Montserrat', Verdana, Arial, sans-serif;
       font-size: 24px;
       font-weight: bold;
       line-height: 28px;
@@ -40,59 +90,112 @@
     canvas {
       position: absolute;
       inset: 0;
+      width: 100%;
+      height: 100%;
       border-radius: 24px;
       cursor: pointer;
+      transition: opacity 0.6s ease;
     }
+    canvas.revele { opacity: 0; pointer-events: none; }
+    #message {
+      margin: 24px 0 0;
+      font-size: 14px;
+      font-weight: bold;
+      min-height: 20px;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+    #message.visible { opacity: 1; }
   </style>
 </head>
 <body>
-  <div class="ticket">
-    <div class="gain">{recompense}</div>
-    <canvas id="scratch" width="390" height="150"></canvas>
-  </div>
+  <header>
+    <img src="logo.png" alt="Logo">
+    <span>SYNOPSI'IPS - TICKET À GRATTER</span>
+  </header>
+
+  <main>
+    <h1>Votre ticket</h1>
+    <p class="sous-titre">Grattez pour découvrir votre cadeau</p>
+
+    <div class="ticket">
+      <div class="gain" id="gain"></div>
+      <canvas id="scratch" width="390" height="150"></canvas>
+    </div>
+
+    <p id="message"></p>
+  </main>
 
   <script>
+    const GAINS = {
+      perdu:     { titre: 'Perdu',             message: 'Pas de chance, retentez votre chance une prochaine fois !' },
+      boisson:   { titre: 'Boisson offerte',   message: 'Présentez ce ticket au comptoir.' },
+      popcorn:   { titre: 'Popcorn offert',    message: 'Présentez ce ticket au comptoir.' },
+      reduction: { titre: '-10% sur le total', message: 'Présentez ce ticket au comptoir.' },
+      seance:    { titre: 'Séance gratuite',   message: 'Félicitations ! Présentez ce ticket à l\'accueil.' }
+    };
+
+    const code = new URLSearchParams(location.search).get('gain');
+    const gain = GAINS[code];
+
     const canvas = document.getElementById('scratch');
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const message = document.getElementById('message');
+    document.getElementById('gain').textContent = gain ? gain.titre : 'Ticket invalide';
+
     let grattageEnCours = false;
+    let compteur = 0;
+    let revele = false;
 
-    // Couche grise à gratter
-    ctx.fillStyle = '#b8b8b8';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.fillStyle = '#555';
-    ctx.font = "bold 18px 'Century Gothic', 'Montserrat', Verdana, Arial, sans-serif";
-    ctx.textAlign = 'center';
-    ctx.fillText('GRATTEZ ICI', canvas.width / 2, canvas.height / 2 + 6);
+    if (!gain) {
+      canvas.style.display = 'none';
+    } else {
+      ctx.fillStyle = '#b8b8b8';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#555';
+      ctx.font = "bold 18px 'Century Gothic', 'Montserrat', Verdana, Arial, sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText('GRATTEZ ICI', canvas.width / 2, canvas.height / 2 + 6);
+    }
 
     function getPos(e) {
       const rect = canvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
       return {
-        x: clientX - rect.left,
-        y: clientY - rect.top
+        x: (e.clientX - rect.left) * canvas.width / rect.width,
+        y: (e.clientY - rect.top) * canvas.height / rect.height
       };
     }
 
+    function pourcentageGratte() {
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let vides = 0, total = 0;
+      for (let i = 3; i < data.length; i += 16) {
+        total++;
+        if (data[i] === 0) vides++;
+      }
+      return vides / total;
+    }
+
+    function reveler() {
+      revele = true;
+      canvas.classList.add('revele');
+      message.textContent = gain.message;
+      message.classList.add('visible');
+    }
+
     function gratter(e) {
-      if (!grattageEnCours) return;
+      if (!grattageEnCours || revele) return;
       e.preventDefault();
       const { x, y } = getPos(e);
-
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath();
       ctx.arc(x, y, 20, 0, Math.PI * 2);
       ctx.fill();
+      if (++compteur % 8 === 0 && pourcentageGratte() > 0.5) reveler();
     }
 
-    canvas.addEventListener('pointerdown', (e) => {
-      grattageEnCours = true;
-      gratter(e);
-    });
-    window.addEventListener('pointerup', () => {
-      grattageEnCours = false;
-    });
+    canvas.addEventListener('pointerdown', (e) => { grattageEnCours = true; gratter(e); });
+    window.addEventListener('pointerup', () => { grattageEnCours = false; });
     canvas.addEventListener('pointermove', gratter);
   </script>
 </body>
